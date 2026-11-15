@@ -148,7 +148,7 @@ class BankAccountsTest extends TestCase
         $this->actingAs($user)->post('/banks/'.$foreign->id.'/transactions', [
             'type' => 'deposit', 'amount' => 10,
         ])->assertNotFound();
-        foreach ([['type' => 'withdrawal', 'amount' => 1001], ['type' => 'deposit', 'amount' => 0],
+        foreach ([['type' => 'withdrawal', 'amount' => 0], ['type' => 'deposit', 'amount' => 0],
             ['type' => 'invalid', 'amount' => 10]] as $data) {
             $this->actingAs($user)->from('/banks')->post('/banks/'.$bank->id.'/transactions', $data)
                 ->assertRedirect('/banks')->assertSessionHasErrors();
@@ -171,6 +171,29 @@ class BankAccountsTest extends TestCase
         $user->update(['role' => 'data_entry']);
         $this->actingAs($user)->get('/banks')->assertForbidden();
         $this->actingAs($user)->post('/banks', ['name' => 'Forbidden'])->assertForbidden();
+    }
+
+    public function test_bank_withdrawals_can_overdraw_and_continue_from_a_negative_balance(): void
+    {
+        [$company, $user, $customer, $cash] = $this->records();
+        $bank = $this->bank($company);
+        $bank->customers()->attach($customer);
+
+        foreach ([
+            ['amount' => 1250.25],
+            ['amount' => 100.50, 'customer_id' => $customer->id],
+        ] as $data) {
+            $this->actingAs($user)->post('/banks/'.$bank->id.'/transactions', $data + ['type' => 'withdrawal'])
+                ->assertRedirect()->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(-350.75, (float) $bank->fresh()->balance);
+        $this->assertSame(100.0, (float) $cash->fresh()->balance);
+        $this->assertDatabaseHas('cashbox_logs', ['cashbox_id' => $bank->id, 'balance_after' => -250.25]);
+        $this->assertDatabaseHas('cashbox_logs', ['cashbox_id' => $bank->id, 'balance_after' => -350.75]);
+        $this->assertDatabaseHas('payments', ['cashbox_id' => $bank->id, 'customer_id' => $customer->id, 'amount' => 100.50]);
+        $this->actingAs($user)->get('/banks?cashbox_id='.$bank->id)->assertOk()
+            ->assertViewHas('balance', -350.75)->assertViewHas('totalPayments', 1350.75);
     }
 
     private function bank(Company $company): Cashbox

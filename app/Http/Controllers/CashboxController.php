@@ -160,7 +160,7 @@ class CashboxController extends Controller
             abort_unless($lockedCashbox->is_active, 422, __('messages.account_inactive'));
             $amount = (float) $data['amount'];
 
-            if ($data['type'] === 'withdrawal' && $amount > (float) $lockedCashbox->balance) {
+            if ($lockedCashbox->account_type !== 'bank' && $data['type'] === 'withdrawal' && $amount > (float) $lockedCashbox->balance) {
                 throw ValidationException::withMessages([
                     'amount' => 'مبلغ السحب أكبر من رصيد الصندوق المتاح.',
                 ]);
