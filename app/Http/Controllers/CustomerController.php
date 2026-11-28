@@ -29,10 +29,15 @@ class CustomerController extends Controller
         return view('customers.index', compact('customers', 'debtsOnly'));
     }
 
-    public function debtorsPdf(DocumentExportService $exports)
+    public function debtorsPdf(Request $request, DocumentExportService $exports)
     {
+        $selection = $request->validate([
+            'customer_ids' => ['required', 'array', 'min:1'],
+            'customer_ids.*' => ['required', 'integer', 'min:1'],
+        ]);
+
         $companyId = auth()->user()->company_id;
-        $customers = $this->customersWithBalances($companyId)
+        $customers = $this->customersWithBalances($companyId, $selection['customer_ids'])
             ->filter(fn (Customer $customer) => $customer->remaining_amount > 0)
             ->sortByDesc('remaining_amount')
             ->values();
@@ -46,9 +51,10 @@ class CustomerController extends Controller
         ], 'customers-outstanding-balances-'.now()->format('Ymd').'.pdf');
     }
 
-    private function customersWithBalances(int $companyId)
+    private function customersWithBalances(int $companyId, ?array $customerIds = null)
     {
         $customers = Customer::where('company_id', $companyId)->forAccountGroup(Customer::requestAccountGroup())
+            ->when($customerIds !== null, fn ($query) => $query->whereKey($customerIds))
             ->withSum(['receipts as total_received' => fn ($query) => $query->where('company_id', $companyId)->where('status', 'active')], 'amount')
             ->withSum(['payments as total_paid' => fn ($query) => $query->where('company_id', $companyId)->where('status', 'active')], 'amount')
             ->withSum(['externalInvoices as total_invoiced' => fn ($query) => $query->where('company_id', $companyId)->where('status', '!=', 'cancelled')], 'amount')

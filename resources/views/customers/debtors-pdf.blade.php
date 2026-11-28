@@ -59,9 +59,12 @@
             <tr><td colspan="3">لا يوجد زبائن عليهم مبالغ متبقية</td></tr>
         @endforelse
         </tbody>
-        @if($customers->isNotEmpty())
-            <tfoot><tr><th class="amount negative">{{ number_format($totalOutstanding, 2) }} {{ $currency }}</th><th colspan="2">الإجمالي</th></tr></tfoot>
-        @endif
+        <tfoot>
+            <tr>
+                <th class="amount negative">{{ number_format($totalOutstanding, 2) }} {{ $currency }}</th>
+                <th colspan="2" scope="row">إجمالي المبالغ المتبقية</th>
+            </tr>
+        </tfoot>
     </table>
 </main>
 </body>

@@ -43,7 +43,12 @@
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 16px">
         <a href="{{ url('/customers') }}" class="btn" style="{{ $debtsOnly ? '' : 'background:#CDBA9E;color:#17233a' }}">{{ __('كل الزبائن') }}</a>
         <a href="{{ url('/customers?debts_only=1') }}" class="btn" style="{{ $debtsOnly ? 'background:#CDBA9E;color:#17233a' : '' }}">{{ __('المستحقين') }}</a>
-        <a href="{{ route('customers.debtors.pdf') }}" class="btn">{{ __('PDF المستحقين') }}</a>
+        @if($debtsOnly)
+            <form id="debtorsPdfForm" method="POST" action="{{ route('customers.debtors.pdf') }}" style="margin:0">
+                @csrf
+                <button type="submit" id="debtorsPdfButton" class="btn" disabled>{{ __('تصدير المحددين PDF') }}</button>
+            </form>
+        @endif
     </div>
 <input
     type="text"
@@ -54,6 +59,9 @@
 
         <thead>
         <tr>
+            @if($debtsOnly)
+                <th scope="col">{{ __('تحديد') }}</th>
+            @endif
             <th>#</th>
             <th>{{ __('الاسم') }}</th>
             <th>{{ __('messages.remaining_amount') }}</th>
@@ -70,6 +78,12 @@
         @forelse($customers as $customer)
 
         <tr>
+            @if($debtsOnly)
+                <td>
+                    <input type="checkbox" name="customer_ids[]" value="{{ $customer->id }}" form="debtorsPdfForm"
+                           aria-label="{{ __('تحديد') }} {{ $customer->name }}" style="width:16px;height:16px;margin:0;padding:0">
+                </td>
+            @endif
             <td>{{ $customer->id }}</td>
             <td>
     <a href="/customers/{{ $customer->id }}"
@@ -99,15 +113,36 @@
         </tr>
 
         @empty
-        <tr><td colspan="8" style="padding:24px;text-align:center;color:#8b94a4">{{ __('لا يوجد زبائن عليهم مبالغ متبقية') }}</td></tr>
+        <tr><td colspan="{{ $debtsOnly ? 9 : 8 }}" style="padding:24px;text-align:center;color:#8b94a4">{{ __('لا يوجد زبائن عليهم مبالغ متبقية') }}</td></tr>
         @endforelse
 
         </tbody>
+
+        @if($debtsOnly)
+            <tfoot>
+                <tr>
+                    <th colspan="3" scope="row">{{ __('إجمالي المبالغ المتبقية') }}</th>
+                    <th style="white-space:nowrap"><bdi>{{ number_format($customers->sum('remaining_amount'), 2) }}</bdi> {{ $companyCurrency }}</th>
+                    <td colspan="5"></td>
+                </tr>
+            </tfoot>
+        @endif
 
     </table>
 
 </div>
 <script>
+@if($debtsOnly)
+const debtorsPdfButton = document.getElementById('debtorsPdfButton');
+const debtorCheckboxes = Array.from(document.querySelectorAll('input[form="debtorsPdfForm"]'));
+const updateDebtorsPdfButton = () => {
+    debtorsPdfButton.disabled = !debtorCheckboxes.some(checkbox => checkbox.checked);
+};
+debtorCheckboxes.forEach(checkbox => checkbox.addEventListener('change', updateDebtorsPdfButton));
+window.addEventListener('pageshow', updateDebtorsPdfButton);
+updateDebtorsPdfButton();
+@endif
+
 document.getElementById('customerSearch').addEventListener('keyup', function () {
     let value = this.value.toLowerCase();
     let rows = document.querySelectorAll('tbody tr');

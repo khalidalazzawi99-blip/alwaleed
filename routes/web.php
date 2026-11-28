@@ -450,7 +450,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
             [CustomerController::class, 'store']
         );
 
-        Route::get('/customers/debtors/pdf', [CustomerController::class, 'debtorsPdf'])
+        Route::post('/customers/debtors/pdf', [CustomerController::class, 'debtorsPdf'])
             ->name('customers.debtors.pdf');
 
         Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit']);

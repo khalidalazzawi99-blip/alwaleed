@@ -40,11 +40,12 @@ class PartyIndexBalancesTest extends TestCase
             'subscription_start' => now()->subDay(), 'subscription_end' => now()->addMonth()]);
         $user = User::factory()->create(['company_id' => $company->id, 'role' => 'admin']);
         $debtor = Customer::create(['company_id' => $company->id, 'name' => 'Outstanding Customer']);
+        $unselected = Customer::create(['company_id' => $company->id, 'name' => 'Unselected Debtor']);
         $settled = Customer::create(['company_id' => $company->id, 'name' => 'Settled Customer']);
         $otherCompany = Company::create(['name' => 'Other debtors', 'code' => 'OTHER-DEBT', 'status' => 'active']);
         $hidden = Customer::create(['company_id' => $otherCompany->id, 'name' => 'Hidden Debtor']);
 
-        foreach ([[$debtor, $company, 750], [$hidden, $otherCompany, 999]] as [$customer, $owner, $amount]) {
+        foreach ([[$debtor, $company, 750], [$unselected, $company, 250], [$hidden, $otherCompany, 999]] as [$customer, $owner, $amount]) {
             ExternalInvoice::create([
                 'company_id' => $owner->id,
                 'customer_id' => $customer->id,
@@ -59,11 +60,21 @@ class PartyIndexBalancesTest extends TestCase
 
         $response = $this->actingAs($user)->get('/customers?debts_only=1')->assertOk();
         $customers = $response->viewData('customers');
-        $this->assertCount(1, $customers);
-        $this->assertTrue($customers->first()->is($debtor));
-        $response->assertSee('Outstanding Customer')->assertDontSee('Settled Customer')->assertDontSee('Hidden Debtor');
+        $this->assertEqualsCanonicalizing([$debtor->id, $unselected->id], $customers->modelKeys());
+        $response->assertSee('Outstanding Customer')->assertSee('Unselected Debtor')
+            ->assertSee('إجمالي المبالغ المتبقية')->assertSee('1,000.00')
+            ->assertSee('name="customer_ids[]"', false)->assertDontSee('Settled Customer')->assertDontSee('Hidden Debtor');
 
-        $pdf = $this->get('/customers/debtors/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->from('/customers?debts_only=1')->post('/customers/debtors/pdf')
+            ->assertRedirect('/customers?debts_only=1')->assertSessionHasErrors('customer_ids');
+        $this->partialMock(\App\Services\DocumentExportService::class)
+            ->shouldReceive('pdf')->once()->withArgs(fn ($view, $data, $filename) =>
+                $view === 'customers.debtors-pdf' && $data['customers']->modelKeys() === [$debtor->id]
+                && $data['totalOutstanding'] === 750.0
+            )->passthru();
+
+        $pdf = $this->post('/customers/debtors/pdf', ['customer_ids' => [$debtor->id, $hidden->id, $settled->id]])
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
     }
 
