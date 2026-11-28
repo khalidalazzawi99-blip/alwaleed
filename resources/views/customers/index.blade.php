@@ -81,6 +81,7 @@
             @if($debtsOnly)
                 <td>
                     <input type="checkbox" name="customer_ids[]" value="{{ $customer->id }}" form="debtorsPdfForm"
+                           data-remaining-cents="{{ (int) round($customer->remaining_amount * 100) }}"
                            aria-label="{{ __('تحديد') }} {{ $customer->name }}" style="width:16px;height:16px;margin:0;padding:0">
                 </td>
             @endif
@@ -121,8 +122,8 @@
         @if($debtsOnly)
             <tfoot>
                 <tr>
-                    <th colspan="3" scope="row">{{ __('إجمالي المبالغ المتبقية') }}</th>
-                    <th style="white-space:nowrap"><bdi>{{ number_format($customers->sum('remaining_amount'), 2) }}</bdi> {{ $companyCurrency }}</th>
+                    <th colspan="3" scope="row">{{ __('إجمالي المبالغ المتبقية للمحددين') }}</th>
+                    <th style="white-space:nowrap"><bdi id="selectedDebtorsTotal" aria-live="polite">0.00</bdi> {{ $companyCurrency }}</th>
                     <td colspan="5"></td>
                 </tr>
             </tfoot>
@@ -134,13 +135,18 @@
 <script>
 @if($debtsOnly)
 const debtorsPdfButton = document.getElementById('debtorsPdfButton');
+const selectedDebtorsTotal = document.getElementById('selectedDebtorsTotal');
 const debtorCheckboxes = Array.from(document.querySelectorAll('input[form="debtorsPdfForm"]'));
-const updateDebtorsPdfButton = () => {
-    debtorsPdfButton.disabled = !debtorCheckboxes.some(checkbox => checkbox.checked);
+const debtorAmountFormat = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const updateDebtorSelection = () => {
+    const selected = debtorCheckboxes.filter(checkbox => checkbox.checked);
+    const totalCents = selected.reduce((total, checkbox) => total + Number(checkbox.dataset.remainingCents), 0);
+    debtorsPdfButton.disabled = selected.length === 0;
+    selectedDebtorsTotal.textContent = debtorAmountFormat.format(totalCents / 100);
 };
-debtorCheckboxes.forEach(checkbox => checkbox.addEventListener('change', updateDebtorsPdfButton));
-window.addEventListener('pageshow', updateDebtorsPdfButton);
-updateDebtorsPdfButton();
+debtorCheckboxes.forEach(checkbox => checkbox.addEventListener('change', updateDebtorSelection));
+window.addEventListener('pageshow', updateDebtorSelection);
+updateDebtorSelection();
 @endif
 
 document.getElementById('customerSearch').addEventListener('keyup', function () {

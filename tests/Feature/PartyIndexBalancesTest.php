@@ -62,7 +62,8 @@ class PartyIndexBalancesTest extends TestCase
         $customers = $response->viewData('customers');
         $this->assertEqualsCanonicalizing([$debtor->id, $unselected->id], $customers->modelKeys());
         $response->assertSee('Outstanding Customer')->assertSee('Unselected Debtor')
-            ->assertSee('إجمالي المبالغ المتبقية')->assertSee('1,000.00')
+            ->assertSee('إجمالي المبالغ المتبقية للمحددين')
+            ->assertSee('data-remaining-cents="75000"', false)->assertSee('data-remaining-cents="25000"', false)
             ->assertSee('name="customer_ids[]"', false)->assertDontSee('Settled Customer')->assertDontSee('Hidden Debtor');
 
         $this->from('/customers?debts_only=1')->post('/customers/debtors/pdf')
