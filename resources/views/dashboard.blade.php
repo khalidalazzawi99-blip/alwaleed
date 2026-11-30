@@ -49,6 +49,16 @@
     justify-content:center;
 }
 
+.dashboard-account-filter{
+    margin-bottom:18px;
+}
+
+.dashboard-account-filter select{
+    min-width:0;
+    max-width:100%;
+    font-family:inherit;
+}
+
 .receipt-btn{
     background:#15803D;
     color:white;
@@ -389,6 +399,22 @@
     </div>
 
 
+    @php($moneyDecimals = $companyCurrency === 'USD' ? 2 : 0)
+
+    @if($cashboxes->isNotEmpty())
+        <form method="GET" action="{{ url('/dashboard') }}" class="head-actions dashboard-account-filter">
+            <select name="cashbox_id" class="head-btn" aria-label="{{ __('messages.all_accounts') }}">
+                <option value="">{{ __('messages.all_accounts') }}</option>
+                @foreach($cashboxes as $cashbox)
+                    <option value="{{ $cashbox->id }}" @selected($selectedCashbox?->id === $cashbox->id)>
+                        {{ $cashbox->name }} @if($cashbox->bank_name && $cashbox->bank_name !== $cashbox->name) · {{ $cashbox->bank_name }} @endif
+                    </option>
+                @endforeach
+            </select>
+            <button type="submit" class="head-btn">{{ __('messages.filter') }}</button>
+        </form>
+    @endif
+
     {{-- تنبيه الاشتراك --}}
     @if(
         $company &&
@@ -441,7 +467,7 @@
             </div>
 
             <div class="stat-value gold">
-                {{ number_format($balance, 0) }}
+                {{ number_format($balance, $moneyDecimals) }}
             </div>
 
             <p class="stat-small">
@@ -459,7 +485,7 @@
             </div>
 
             <div class="stat-value green">
-                {{ number_format($totalReceipts, 0) }}
+                {{ number_format($totalReceipts, $moneyDecimals) }}
             </div>
 
             <p class="stat-small">
@@ -478,7 +504,7 @@
             </div>
 
             <div class="stat-value red">
-                {{ number_format($totalPayments, 0) }}
+                {{ number_format($totalPayments, $moneyDecimals) }}
             </div>
 
             <p class="stat-small">
@@ -497,7 +523,7 @@
             </div>
 
             <div class="stat-value {{ $netMovement >= 0 ? 'green' : 'red' }}">
-                {{ number_format($netMovement, 0) }}
+                {{ number_format($netMovement, $moneyDecimals) }}
             </div>
 
             <p class="stat-small">
@@ -533,7 +559,7 @@
                 </span>
 
                 <strong class="green">
-                    {{ number_format($todayReceipts, 0) }} {{ $companyCurrency }}
+                    {{ number_format($todayReceipts, $moneyDecimals) }} {{ $companyCurrency }}
                 </strong>
 
             </div>
@@ -546,7 +572,7 @@
                 </span>
 
                 <strong class="red">
-                    {{ number_format($todayPayments, 0) }} {{ $companyCurrency }}
+                    {{ number_format($todayPayments, $moneyDecimals) }} {{ $companyCurrency }}
                 </strong>
 
             </div>
@@ -559,7 +585,7 @@
                 </span>
 
                 <strong class="{{ $todayNet >= 0 ? 'green' : 'red' }}">
-                    {{ number_format($todayNet, 0) }} {{ $companyCurrency }}
+                    {{ number_format($todayNet, $moneyDecimals) }} {{ $companyCurrency }}
                 </strong>
 
             </div>
@@ -591,7 +617,7 @@
                     </span>
 
                     <strong class="green">
-                        {{ number_format($monthReceipts, 0) }}
+                        {{ number_format($monthReceipts, $moneyDecimals) }}
                     </strong>
 
                 </div>
@@ -604,7 +630,7 @@
                     </span>
 
                     <strong class="red">
-                        {{ number_format($monthPayments, 0) }}
+                        {{ number_format($monthPayments, $moneyDecimals) }}
                     </strong>
 
                 </div>
@@ -617,7 +643,7 @@
                     </span>
 
                     <strong class="{{ $monthNet >= 0 ? 'green' : 'red' }}">
-                        {{ number_format($monthNet, 0) }}
+                        {{ number_format($monthNet, $moneyDecimals) }}
                     </strong>
 
                 </div>
@@ -809,7 +835,7 @@
                             </td>
 
                             <td class="green" style="font-weight:800">
-                                {{ number_format($receipt->amount,0) }}
+                                {{ number_format($receipt->amount, $moneyDecimals) }}
                             </td>
 
                         </tr>
@@ -870,7 +896,7 @@
                             </td>
 
                             <td class="red" style="font-weight:800">
-                                {{ number_format($payment->amount,0) }}
+                                {{ number_format($payment->amount, $moneyDecimals) }}
                             </td>
 
                         </tr>

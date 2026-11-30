@@ -110,7 +110,7 @@ class BankAccountsTest extends TestCase
 
     public function test_dashboard_includes_direct_bank_movements_once_and_uses_their_dates(): void
     {
-        [$company, $user, $customer] = $this->records();
+        [$company, $user, $customer, $cash] = $this->records();
         $bank = $this->bank($company);
         $bank->customers()->attach($customer);
         $this->actingAs($user);
@@ -133,6 +133,16 @@ class BankAccountsTest extends TestCase
             ->assertViewHas('todayReceipts', 105)->assertViewHas('todayPayments', 40)
             ->assertViewHas('monthReceipts', 105)->assertViewHas('monthPayments', 40)
             ->assertViewHas('directDepositsCount', 2)->assertViewHas('directWithdrawalsCount', 1);
+
+        $this->post('/cashbox/'.$cash->id.'/transactions', [
+            'type' => 'deposit', 'amount' => 500,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/dashboard?cashbox_id='.$bank->id)->assertOk()
+            ->assertViewHas('balance', 1115.0)
+            ->assertViewHas('totalReceipts', 155)->assertViewHas('totalPayments', 40)
+            ->assertViewHas('todayReceipts', 105)->assertViewHas('monthReceipts', 105)
+            ->assertViewHas('directDepositsCount', 2);
+        $this->get('/dashboard?cashbox_id='.$foreignBank->id)->assertNotFound();
     }
 
     public function test_invalid_and_foreign_account_operations_do_not_change_balances(): void

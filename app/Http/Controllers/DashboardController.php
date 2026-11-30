@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
@@ -20,7 +21,7 @@ class DashboardController extends Controller
     | Dashboard الشركة
     |--------------------------------------------------------------------------
     */
-    public function index()
+    public function index(Request $request)
     {
         $user = auth()->user();
 
@@ -63,7 +64,17 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $balance = Cashbox::operational()->where('company_id', $companyId)->sum('balance');
+        $request->validate(['cashbox_id' => ['nullable', 'integer']]);
+        $selectedId = $request->filled('cashbox_id') ? $request->integer('cashbox_id') : null;
+        $cashboxes = Cashbox::operational()->where('company_id', $companyId)->orderBy('name')->get();
+        $selectedCashbox = $cashboxes->firstWhere('id', $selectedId);
+        abort_if($selectedId !== null && $selectedCashbox === null, 404);
+
+        $balance = $selectedCashbox ? (float) $selectedCashbox->balance : $cashboxes->sum('balance');
+        $receiptsQuery = Receipt::active()->where('company_id', $companyId)
+            ->when($selectedCashbox, fn ($query) => $query->where('cashbox_id', $selectedId));
+        $paymentsQuery = Payment::active()->where('company_id', $companyId)
+            ->when($selectedCashbox, fn ($query) => $query->where('cashbox_id', $selectedId));
 
         /*
         |--------------------------------------------------------------------------
@@ -83,14 +94,11 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $totalReceipts = Receipt::active()->where('company_id', $companyId)
-            ->sum('amount');
+        $totalReceipts = $receiptsQuery->sum('amount');
 
-        $receiptsCount = Receipt::active()->where('company_id', $companyId)
-            ->count();
+        $receiptsCount = $receiptsQuery->count();
 
-        $latestReceipts = Receipt::with(['customer', 'supplier'])->active()
-            ->where('company_id', $companyId)
+        $latestReceipts = (clone $receiptsQuery)->with(['customer', 'supplier'])
             ->latest()
             ->take(5)
             ->get();
@@ -101,14 +109,11 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $totalPayments = Payment::active()->where('company_id', $companyId)
-            ->sum('amount');
+        $totalPayments = $paymentsQuery->sum('amount');
 
-        $paymentsCount = Payment::active()->where('company_id', $companyId)
-            ->count();
+        $paymentsCount = $paymentsQuery->count();
 
-        $latestPayments = Payment::with(['customer', 'supplier'])->active()
-            ->where('company_id', $companyId)
+        $latestPayments = (clone $paymentsQuery)->with(['customer', 'supplier'])
             ->latest()
             ->take(5)
             ->get();
@@ -119,15 +124,16 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $todayReceipts = Receipt::active()->where('company_id', $companyId)
+        $todayReceipts = (clone $receiptsQuery)
             ->whereDate('receipt_date', today())
             ->sum('amount');
 
-        $todayPayments = Payment::active()->where('company_id', $companyId)
+        $todayPayments = (clone $paymentsQuery)
             ->whereDate('payment_date', today())
             ->sum('amount');
 
         $directMovements = CashboxLog::where('company_id', $companyId)
+            ->when($selectedCashbox, fn ($query) => $query->where('cashbox_id', $selectedId))
             ->whereIn('type', ['إيداع مباشر', 'سحب مباشر'])
             ->get(['type', 'amount', 'transaction_date', 'created_at']);
         $deposits = $directMovements->where('type', 'إيداع مباشر');
@@ -147,12 +153,12 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $monthReceipts = Receipt::active()->where('company_id', $companyId)
+        $monthReceipts = (clone $receiptsQuery)
             ->whereYear('receipt_date', now()->year)
             ->whereMonth('receipt_date', now()->month)
             ->sum('amount');
 
-        $monthPayments = Payment::active()->where('company_id', $companyId)
+        $monthPayments = (clone $paymentsQuery)
             ->whereYear('payment_date', now()->year)
             ->whereMonth('payment_date', now()->month)
             ->sum('amount');
@@ -186,6 +192,8 @@ class DashboardController extends Controller
         */
 
         return view('dashboard', [
+            'cashboxes' => $cashboxes,
+            'selectedCashbox' => $selectedCashbox,
             'directDepositsCount' => $directDepositsCount,
             'directWithdrawalsCount' => $directWithdrawalsCount,
 
