@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\ExternalInvoice;
-use App\Models\Setting;
 use App\Services\DocumentExportService;
 use App\Services\KudiaInvoiceService;
 use Illuminate\Http\Request;
@@ -28,7 +27,7 @@ class KudiaFactoryController extends Controller
             'invoiceTotal' => $this->invoices()->where('status', '!=', 'cancelled')->sum('amount'),
             'invoiceCount' => $this->invoices()->where('status', '!=', 'cancelled')->count(),
             'customerCount' => Customer::where('company_id', $companyId)->forAccountGroup(Customer::GROUP_KUDIA)->count(),
-            'currency' => $this->currency(),
+            'currency' => KudiaInvoiceService::CURRENCY,
             'legacyInvoiceCount' => $this->invoices()->whereHas('customer', fn ($query) => $query->forAccountGroup(Customer::GROUP_GENERAL))->count(),
         ]);
     }
@@ -37,7 +36,9 @@ class KudiaFactoryController extends Controller
     {
         $this->companyId();
 
-        return view('kudia.customers', $customers->index($request)->getData());
+        return view('kudia.customers', $customers->index($request)->getData() + [
+            'currency' => KudiaInvoiceService::CURRENCY,
+        ]);
     }
 
     public function storeCustomer(Request $request, CustomerController $customers)
@@ -120,13 +121,13 @@ class KudiaFactoryController extends Controller
         return view('kudia.form', [
             'invoice' => $invoice,
             'customers' => Customer::where('company_id', $this->companyId())->forAccountGroup(Customer::GROUP_KUDIA)->orderBy('name')->get(),
-            'currency' => $this->currency(),
+            'currency' => KudiaInvoiceService::CURRENCY,
         ]);
     }
 
     private function validateInvoice(Request $request): array
     {
-        $data = $request->validate([
+        return $request->validate([
             'customer_id' => ['required', 'integer', Rule::exists('customers', 'id')->where('company_id', $this->companyId())->where('account_group', Customer::GROUP_KUDIA)->whereNull('deleted_at')],
             'invoice_date' => ['required', 'date_format:Y-m-d'],
             'tax_rate' => ['required', 'numeric', 'decimal:0,2', 'between:0,100'],
@@ -139,10 +140,6 @@ class KudiaFactoryController extends Controller
             'payment_info' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
-        // Keep invoices in the ledger's currency; no implicit exchange rates.
-        $data['currency'] = $this->currency();
-
-        return $data;
     }
 
     private function companyId(): int
@@ -150,11 +147,6 @@ class KudiaFactoryController extends Controller
         abort_unless(auth()->user()?->company_id, 403);
 
         return (int) auth()->user()->company_id;
-    }
-
-    private function currency(): string
-    {
-        return Setting::where('company_id', $this->companyId())->value('currency') ?: 'IQD';
     }
 
     private function invoices()

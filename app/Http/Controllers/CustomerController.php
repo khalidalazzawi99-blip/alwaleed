@@ -11,6 +11,7 @@ use App\Models\Receipt;
 use App\Models\Setting;
 use App\Services\CustomerBalanceService;
 use App\Services\DocumentExportService;
+use App\Services\KudiaInvoiceService;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -275,7 +276,9 @@ class CustomerController extends Controller
             'from' => $filters['from'] ?? null,
             'to' => $filters['to'] ?? null,
             'companyId' => $customer->company_id,
-            'currency' => Setting::where('company_id', $customer->company_id)->value('currency') ?: 'IQD',
+            'currency' => $customer->account_group === Customer::GROUP_KUDIA
+                ? KudiaInvoiceService::CURRENCY
+                : (Setting::where('company_id', $customer->company_id)->value('currency') ?: 'IQD'),
         ];
     }
 
@@ -292,10 +295,15 @@ class CustomerController extends Controller
 
         $rows[] = ['', '', '', __('messages.total'), $data['totalInvoiced'], $data['totalReceived'], $data['totalPaid'], $data['balance'], ''];
 
+        $title = 'كشف حساب الزبون — '.$data['customer']->name;
+        if ($data['customer']->account_group === Customer::GROUP_KUDIA) {
+            $title .= ' ('.$data['currency'].')';
+        }
+
         return new ArrayExport([
             '#', __('messages.date'), __('messages.reference'), __('messages.movement_type'),
             __('messages.invoiced'), __('messages.received'), __('messages.paid'), __('messages.running_balance'), __('messages.notes'),
-        ], $rows, 'كشف حساب الزبون — '.$data['customer']->name, $data['customer']->company_id);
+        ], $rows, $title, $data['customer']->company_id);
     }
 
     private function ensureCustomerBelongsToCompany(Customer $customer)

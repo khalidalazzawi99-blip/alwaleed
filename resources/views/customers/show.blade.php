@@ -25,7 +25,7 @@
             <thead><tr><th>{{ __('messages.invoice_number') }}</th><th>{{ __('messages.date') }}</th><th>{{ __('messages.amount') }}</th></tr></thead>
             <tbody>
             @forelse($externalInvoicesPage as $invoice)
-                <tr><td>@if($invoice->provider === 'kudia')<a href="{{ route('kudia.invoices.show', $invoice) }}">{{ $invoice->invoice_no }}</a>@else{{ $invoice->invoice_no }}@endif</td><td>{{ $invoice->invoice_date?->format('Y/m/d') }}</td><td>{{ number_format($invoice->amount, 2) }} {{ $companyCurrency }} @if($invoice->status === 'cancelled')<small>ملغاة</small>@endif</td></tr>
+                <tr><td>@if($invoice->provider === 'kudia')<a href="{{ route('kudia.invoices.show', $invoice) }}">{{ $invoice->invoice_no }}</a>@else{{ $invoice->invoice_no }}@endif</td><td>{{ $invoice->invoice_date?->format('Y/m/d') }}</td><td>{{ number_format($invoice->amount, 2) }} {{ $currency }} @if($invoice->status === 'cancelled')<small>ملغاة</small>@endif</td></tr>
             @empty
                 <tr><td colspan="3">{{ __('messages.no_external_invoices') }}</td></tr>
             @endforelse

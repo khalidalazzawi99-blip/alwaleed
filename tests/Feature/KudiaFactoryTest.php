@@ -150,7 +150,8 @@ class KudiaFactoryTest extends TestCase
 
     public function test_validation_and_server_calculation_ignore_supplied_totals_and_currency(): void
     {
-        [, $user, $customer] = $this->records();
+        [$company, $user, $customer] = $this->records();
+        Setting::where('company_id', $company->id)->update(['currency' => 'USD']);
         $this->actingAs($user)->post('/kudia/invoices', $this->payload($customer, ['items' => []]))->assertSessionHasErrors('items');
         $invalid = $this->payload($customer);
         $invalid['items'][0]['quantity'] = -1;
@@ -160,6 +161,23 @@ class KudiaFactoryTest extends TestCase
         $invoice = ExternalInvoice::sole();
         $this->assertSame('IQD', $invoice->currency);
         $this->assertSame('2160000.00', $invoice->amount);
+
+        $this->get('/kudia')->assertOk()->assertSee('2,160,000.00</bdi> IQD', false);
+        $this->get('/kudia/customers')->assertOk()->assertSee('2,160,000.00</bdi> IQD', false);
+        $this->get('/kudia/customers/'.$customer->id)->assertOk()->assertSee('2,160,000.00 IQD');
+        $this->get('/kudia/customers/'.$customer->id.'/print')->assertOk()->assertSee('IQD 2,160,000');
+        $this->get('/kudia/invoices/'.$invoice->id.'/print')->assertOk()->assertSee('IQD 2,160,000');
+
+        $invoice->update(['currency' => 'USD']);
+        $external = $invoice->replicate()->fill(['provider' => 'default', 'external_invoice_id' => 'external-usd']);
+        $external->save();
+
+        $migration = require database_path('migrations/2026_12_04_120000_set_kudia_invoice_currency_to_iqd.php');
+        $migration->up();
+
+        $this->assertSame('IQD', $invoice->fresh()->currency);
+        $this->assertSame('2160000.00', $invoice->fresh()->amount);
+        $this->assertSame('USD', $external->fresh()->currency);
     }
 
     public function test_invoice_snapshot_and_unique_numbering_survive_customer_edits(): void

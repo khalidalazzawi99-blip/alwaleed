@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 class KudiaInvoiceService
 {
+    public const CURRENCY = 'IQD';
+
     public function save(Customer $customer, array $data, ?ExternalInvoice $invoice = null): ExternalInvoice
     {
         if ($customer->account_group !== Customer::GROUP_KUDIA) {
@@ -52,7 +54,7 @@ class KudiaInvoiceService
             }
             $invoice->fill([
                 'customer_id' => $customer->id, 'external_customer_id' => $customer->integration_id,
-                'invoice_date' => $data['invoice_date'], 'currency' => $data['currency'],
+                'invoice_date' => $data['invoice_date'], 'currency' => self::CURRENCY,
                 'subtotal' => $subtotal / 100, 'amount' => ($subtotal + $tax) / 100,
                 'notes' => $data['notes'] ?? null, 'payload' => $payload,
             ])->save();
