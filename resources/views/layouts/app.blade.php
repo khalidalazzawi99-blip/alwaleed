@@ -1,14 +1,22 @@
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
+@php
+    $layoutUser = auth()->user();
+    $companyShell = $layoutUser && ! $layoutUser->isSuperAdmin();
+    $isCompanyDashboard = $companyShell && request()->is('dashboard');
+@endphp
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>Al Waleed</title>
+<title>@yield('title', 'Al Waleed')</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+@if($companyShell)
+    <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300..700&family=Josefin+Sans:wght@700&display=swap" rel="stylesheet">
+@endif
 
 <script>
 (function () {
@@ -1146,7 +1154,8 @@ html[dir="ltr"] .menu-section::after{
     height:18px;
 }
 
-/* Desktop auto-collapsing sidebar: icons remain visible until mouse hover. */
+@unless($companyShell)
+/* Desktop auto-collapsing sidebar for platform administration. */
 @media(min-width:901px){
     .sidebar{
         width:84px;
@@ -1335,6 +1344,8 @@ html[dir="ltr"] .menu-section::after{
     }
 }
 
+@endunless
+
 @media(max-width:900px){
     html[dir="ltr"] .content{
         margin-left:0;
@@ -1409,9 +1420,13 @@ html[dir="ltr"] .menu-section::after{
 }
 
 </style>
+@if($companyShell)
+    <link rel="stylesheet" href="{{ asset('css/company-shell.css') }}">
+@endif
+@stack('styles')
 </head>
 
-<body>
+<body @class(['company-shell' => $companyShell])>
 
 <div class="app">
 
@@ -1419,10 +1434,17 @@ html[dir="ltr"] .menu-section::after{
 
 <button type="button" class="sidebar-close" id="sidebarClose" aria-label="{{ __('messages.close_menu') }}">×</button>
 
-<div class="brand">
-    <img src="/logo.png" alt="Al Waleed">
-    <p>{{ __('messages.brand_tagline') }}</p>
-</div>
+@if($companyShell)
+    <a class="brand company-brand" href="{{ url('/dashboard') }}">
+        <img src="{{ asset('images/kudia.png') }}" width="62" alt="">
+        <span dir="ltr"><strong>AL WALEED</strong><small>ACCOUNTS &amp; BUSINESS</small></span>
+    </a>
+@else
+    <div class="brand">
+        <img src="/logo.png" alt="Al Waleed">
+        <p>{{ __('messages.brand_tagline') }}</p>
+    </div>
+@endif
 
 
 <div class="user-box">
@@ -1599,10 +1621,20 @@ html[dir="ltr"] .menu-section::after{
                 {{ __('messages.finance') }}
             </div>
 
+            <a href="{{ url('/cashbox') }}" class="{{ request()->is('cashbox*') ? 'active' : '' }}">
+                <x-finance-icon name="wallet" /> {{ __('messages.cashbox') }}
+            </a>
+
             <a href="{{ route('banks.index') }}" class="{{ request()->is('banks*') ? 'active' : '' }}">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-6 9 6H3Z"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18M4 18h16"/></svg>
                 {{ __('messages.banks') }}
             </a>
+
+            @if($isCompanyDashboard)
+                @foreach(array_filter([$bank ?? null, $kudiaBank ?? null]) as $dashboardBank)
+                    <a href="{{ route('banks.statement', $dashboardBank) }}">{{ $dashboardBank->name }}</a>
+                @endforeach
+            @endif
 
             <a
                 href="/receipts"
@@ -1638,6 +1670,9 @@ html[dir="ltr"] .menu-section::after{
                 @if($activeCompany->hasFeature('kudia_factory'))
                     <div class="menu-section">مصنع كوديا</div>
                     <a href="{{ route('kudia.index') }}" class="{{ request()->is('kudia*') ? 'active' : '' }}"><span class="module-icon" aria-hidden="true">🏭</span> فواتير وزبائن كوديا</a>
+                    <a href="{{ route('kudia.customers.index') }}">زبائن كوديا</a>
+                    <a href="{{ route('kudia.receipts.index') }}">سندات قبض كوديا</a>
+                    <a href="{{ route('kudia.payments.index') }}">سندات صرف كوديا</a>
                 @endif
                 @foreach(['inventory','sales','purchases','payroll','projects','installments'] as $featureKey)
                     @if($activeCompany->hasFeature($featureKey))
@@ -1694,6 +1729,10 @@ html[dir="ltr"] .menu-section::after{
                 {{ __('messages.company_management') }}
             </div>
 
+            <a href="{{ route('external-invoices.index') }}" class="{{ request()->routeIs('external-invoices.*') ? 'active' : '' }}">
+                {{ __('messages.external_invoices') }}
+            </a>
+
             <a
                 href="/users"
                 class="{{ request()->is('users*') ? 'active' : '' }}"
@@ -1739,6 +1778,16 @@ html[dir="ltr"] .menu-section::after{
 
 </nav>
 
+@if($companyShell)
+    <div class="nav-user company-user">
+        <div class="avatar" aria-hidden="true">{{ mb_substr($layoutUser->name, 0, 1) }}</div>
+        <div>
+            <strong>{{ $layoutUser->name }}</strong>
+            <div class="company-user-status"><span class="role-dot" aria-hidden="true"></span>{{ __('messages.online') }}</div>
+        </div>
+    </div>
+@endif
+
 </aside>
 
 <button type="button" class="sidebar-overlay" id="sidebarOverlay" aria-label="{{ __('messages.close_menu') }}"></button>
@@ -1775,6 +1824,9 @@ html[dir="ltr"] .menu-section::after{
             @else
 
                 {{ __('messages.system_name') }}
+                @if($isCompanyDashboard)
+                    <span aria-hidden="true"> / </span> راغبة خاتون
+                @endif
 
             @endif
 
@@ -1782,7 +1834,7 @@ html[dir="ltr"] .menu-section::after{
 
         <div class="top-nav-actions">
             <div class="notification-center" id="notificationCenter">
-                <button type="button" class="notification-bell" id="notificationBell" aria-label="{{ __('messages.notifications') }}">
+                <button type="button" class="notification-bell" id="notificationBell" aria-label="{{ __('messages.notifications') }}" aria-expanded="false" aria-controls="notificationPanel">
                     <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
                     <span class="notification-count" id="notificationCount"></span>
                 </button>
@@ -1800,6 +1852,7 @@ html[dir="ltr"] .menu-section::after{
             </div>
         </div>
 
+        @unless($companyShell)
         <div class="nav-user">
 
             <div>
@@ -1817,6 +1870,7 @@ html[dir="ltr"] .menu-section::after{
             </div>
 
         </div>
+        @endunless
 
     </div>
 
@@ -2007,10 +2061,15 @@ function showDesktopNotifications(items) {
     localStorage.setItem('alwaleed-seen-notifications', JSON.stringify(seen.slice(-200)));
 }
 
-notificationBell.addEventListener('click', (event) => {
+notificationBell.addEventListener('click', async (event) => {
     event.stopPropagation();
-    notificationPanel.classList.toggle('open');
+    const open = notificationPanel.classList.toggle('open');
+    notificationBell.setAttribute('aria-expanded', String(open));
     notificationPermissionButton();
+    if (open && @json($companyShell)) {
+        await loadNotifications(false);
+        await markAllNotificationsRead();
+    }
 });
 
 enableDesktopNotifications.addEventListener('click', async () => {
@@ -2028,13 +2087,26 @@ notificationList.addEventListener('click', async (event) => {
     window.location.href = item.getAttribute('href');
 });
 
-markNotificationsRead.addEventListener('click', async () => {
-    await fetch('{{ route('notifications.read-all', [], false) }}', {method:'POST',headers:{'X-CSRF-TOKEN':csrfToken,'Accept':'application/json'}});
-    await loadNotifications(false);
-});
+async function markAllNotificationsRead() {
+    try {
+        const response = await fetch('{{ route('notifications.read-all', [], false) }}', {
+            method: 'POST',
+            headers: {'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json'},
+        });
+        if (response.ok) {
+            notificationCount.classList.remove('show');
+            await loadNotifications(false);
+        }
+    } catch (_) {}
+}
+
+markNotificationsRead.addEventListener('click', markAllNotificationsRead);
 
 document.addEventListener('click', (event) => {
-    if (!event.target.closest('#notificationCenter')) notificationPanel.classList.remove('open');
+    if (!event.target.closest('#notificationCenter')) {
+        notificationPanel.classList.remove('open');
+        notificationBell.setAttribute('aria-expanded', 'false');
+    }
 });
 
 notificationPermissionButton();
