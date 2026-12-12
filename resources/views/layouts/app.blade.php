@@ -1002,15 +1002,18 @@ html[data-theme="dark"] .language-switch a.active{
     padding-inline-start:42px;
 }
 
-.search-wrap .search-icon{
+.search-wrap .search-submit{
     position:absolute;
-    inset-inline-start:14px;
+    inset-inline-start:5px;
     top:50%;
     transform:translateY(-50%);
     color:var(--text-soft);
-    width:18px;
-    height:18px;
-    pointer-events:none;
+    display:grid;
+    place-items:center;
+    width:34px;
+    height:34px;
+    padding:0;
+    background:transparent;
 }
 
 .notification-center{position:relative;z-index:2200}.notification-bell{width:42px;height:42px;padding:0;border-radius:13px;display:grid;place-items:center;background:var(--surface-soft);color:var(--text);border:1px solid var(--border);position:relative}.notification-bell .icon{width:20px;height:20px}.notification-count{display:none;position:absolute;top:-6px;inset-inline-end:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font:800 10px/19px Tajawal;text-align:center}.notification-count.show{display:block}.notification-panel{display:none;position:absolute;top:calc(100% + 10px);inset-inline-end:0;width:min(390px,90vw);background:var(--surface);border:1px solid var(--border);border-radius:19px;box-shadow:0 22px 55px rgba(15,23,42,.22);z-index:2300;overflow:hidden;isolation:isolate}.notification-panel.open{display:block}.notification-head{display:flex;align-items:center;justify-content:space-between;padding:14px 15px;border-bottom:1px solid var(--border)}.notification-head strong{font-size:14px}.notification-head button{background:transparent!important;color:var(--accent)!important;padding:4px;font-size:11px}.desktop-notification-enable{display:none;width:calc(100% - 16px);margin:8px;padding:9px;font-size:11px}.desktop-notification-enable.show{display:block}.notification-list{max-height:390px;overflow:auto;padding:7px}.notification-item{display:block;padding:11px;border-radius:12px;text-decoration:none;color:var(--text);border-bottom:1px solid var(--border);position:relative}.notification-item:last-child{border-bottom:0}.notification-item.unread{background:var(--surface-soft)}.notification-item.unread:before{content:"";position:absolute;top:15px;inset-inline-start:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}.notification-item strong{display:block;font-size:12px;padding-inline-start:5px}.notification-item p{margin:4px 0;color:var(--text-soft);font-size:11px;line-height:1.5;padding-inline-start:5px}.notification-item time{font-size:9px;color:var(--text-soft);padding-inline-start:5px}.notification-empty{text-align:center;color:var(--text-soft);padding:30px 15px;font-size:12px}
@@ -1676,7 +1679,7 @@ html[dir="ltr"] .menu-section::after{
                 @endif
                 @foreach(['inventory','sales','purchases','payroll','projects','installments'] as $featureKey)
                     @if($activeCompany->hasFeature($featureKey))
-                        <a href="/modules/{{ $featureKey }}" class="{{ request()->is('modules/'.$featureKey.'*') ? 'active' : '' }}">
+                        <a href="{{ url('/modules/'.$featureKey) }}" class="{{ request()->is('modules/'.$featureKey.'*') ? 'active' : '' }}">
                             <span class="module-icon" aria-hidden="true">{{ config('features.modules.'.$featureKey.'.icon') }}</span>
                             {{ __(config('features.modules.'.$featureKey.'.name')) }}
                         </a>
@@ -1748,7 +1751,7 @@ html[dir="ltr"] .menu-section::after{
             </a>
 
             <a
-                href="/settings"
+                href="{{ url('/settings') }}"
                 class="{{ request()->is('settings*') ? 'active' : '' }}"
             >
                 <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 3.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H2v-4h.09A1.7 1.7 0 0 0 3.6 8a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 8 3.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V2h4v.09A1.7 1.7 0 0 0 15 3.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 8c.14.36.36.68.6 1 .27.3.65.47 1.1.4H21v4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></svg> {{ __('messages.settings') }}
@@ -1802,7 +1805,9 @@ html[dir="ltr"] .menu-section::after{
         </button>
 
         <form class="search-wrap" action="{{ route('search.index', [], false) }}" method="GET" id="globalSearchForm">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <button type="submit" class="search-submit" aria-label="{{ __('messages.global_search') }}">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </button>
             <input
                 class="search-box"
                 type="text"
@@ -1918,6 +1923,7 @@ document.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing) return;
     const field = event.target.closest('input, textarea, select, [contenteditable="true"]');
     if (!field) return;
+    if (field.matches('#globalSearchInput')) return;
     const multiline = field.matches('textarea, [contenteditable="true"]');
     if (multiline && event.shiftKey) return;
     event.preventDefault();
