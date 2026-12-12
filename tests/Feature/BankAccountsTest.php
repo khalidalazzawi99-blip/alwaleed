@@ -108,11 +108,14 @@ class BankAccountsTest extends TestCase
         $this->assertSame(1000.0, (float) $bank->fresh()->balance);
     }
 
-    public function test_dashboard_includes_direct_bank_movements_once_and_uses_their_dates(): void
+    public function test_dashboard_only_shows_the_raghiba_khatoun_bank_and_counts_its_movements_once(): void
     {
-        [$company, $user, $customer, $cash] = $this->records();
+        [$company, $user, $customer] = $this->records();
         $bank = $this->bank($company);
+        $bank->update(['name' => 'راغبة خاتون']);
         $bank->customers()->attach($customer);
+        $kudia = $this->bank($company);
+        $kudia->update(['name' => 'Kudia']);
         $this->actingAs($user);
         foreach ([
             ['type' => 'deposit', 'amount' => 80],
@@ -123,26 +126,33 @@ class BankAccountsTest extends TestCase
         ] as $data) {
             $this->post('/banks/'.$bank->id.'/transactions', $data)->assertRedirect()->assertSessionHasNoErrors();
         }
-        [$otherCompany] = $this->records('OTHER');
-        $foreignBank = $this->bank($otherCompany);
-        CashboxLog::create(['company_id' => $otherCompany->id, 'cashbox_id' => $foreignBank->id,
-            'type' => 'إيداع مباشر', 'amount' => 900, 'balance_after' => 1900]);
-        $this->get('/dashboard')->assertOk()
-            ->assertViewHas('totalReceipts', 155)->assertViewHas('totalPayments', 40)
-            ->assertViewHas('netMovement', 115)
-            ->assertViewHas('todayReceipts', 105)->assertViewHas('todayPayments', 40)
-            ->assertViewHas('monthReceipts', 105)->assertViewHas('monthPayments', 40)
-            ->assertViewHas('directDepositsCount', 2)->assertViewHas('directWithdrawalsCount', 1);
-
-        $this->post('/cashbox/'.$cash->id.'/transactions', [
+        $this->post('/banks/'.$kudia->id.'/transactions', [
             'type' => 'deposit', 'amount' => 500,
         ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->get('/dashboard?cashbox_id='.$bank->id)->assertOk()
-            ->assertViewHas('balance', 1115.0)
-            ->assertViewHas('totalReceipts', 155)->assertViewHas('totalPayments', 40)
-            ->assertViewHas('todayReceipts', 105)->assertViewHas('monthReceipts', 105)
-            ->assertViewHas('directDepositsCount', 2);
-        $this->get('/dashboard?cashbox_id='.$foreignBank->id)->assertNotFound();
+
+        [$otherCompany] = $this->records('OTHER');
+        $foreignBank = $this->bank($otherCompany);
+        $foreignBank->update(['name' => 'راغبة خاتون']);
+        CashboxLog::create(['company_id' => $otherCompany->id, 'cashbox_id' => $foreignBank->id,
+            'type' => 'إيداع مباشر', 'amount' => 900, 'balance_after' => 1900]);
+
+        foreach (['/dashboard', '/dashboard?cashbox_id='.$kudia->id, '/dashboard?cashbox_id='.$foreignBank->id] as $url) {
+            $this->get($url)->assertOk()
+                ->assertViewHas('bank', fn ($account) => $account->is($bank))
+                ->assertViewHas('balance', 1115.0)
+                ->assertViewHas('totalReceipts', 155)->assertViewHas('totalPayments', 40)
+                ->assertViewHas('netMovement', 115)
+                ->assertViewHas('todayReceipts', 105)->assertViewHas('todayPayments', 40)
+                ->assertViewHas('cashFlow', fn ($months) => $months->count() === 6
+                    && $months[4]['incoming'] == 50 && $months[5]['incoming'] == 105
+                    && $months[5]['outgoing'] == 40)
+                ->assertViewHas('directDepositsCount', 2)->assertViewHas('directWithdrawalsCount', 1)
+                ->assertViewHas('latestVouchers', fn ($vouchers) => $vouchers->count() === 5);
+        }
+
+        $bank->delete();
+        $this->get('/dashboard')->assertOk()->assertViewHas('balance', null)
+            ->assertViewHas('latestVouchers', fn ($vouchers) => $vouchers->isEmpty());
     }
 
     public function test_invalid_and_foreign_account_operations_do_not_change_balances(): void

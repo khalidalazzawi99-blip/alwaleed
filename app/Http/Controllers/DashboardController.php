@@ -5,13 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Cashbox;
 use App\Models\CashboxLog;
 use App\Models\Company;
-use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\Receipt;
-use App\Models\Setting;
-use App\Models\Supplier;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -23,9 +19,8 @@ class DashboardController extends Controller
     */
     public function index(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user();
 
-        // إذا مالك النظام دخل /dashboard نوديه للوحته الخاصة
         if ($user->role === 'super_admin') {
             return redirect('/admin/dashboard');
         }
@@ -34,208 +29,88 @@ class DashboardController extends Controller
             return redirect()->route('kudia.index');
         }
 
-        $companyId = $user->company_id;
-        $company = $user->company;
-        $currency = Setting::where('company_id', $companyId)->value('currency') ?: 'IQD';
-        $lowBalanceThreshold = config('notifications.low_balance_thresholds.'.$currency, 100000);
+        $banks = Cashbox::operational()->where('company_id', $user->company_id)
+            ->where('account_type', 'bank');
+        $bank = (clone $banks)->where('name', 'راغبة خاتون')->orderBy('id')->first()
+            ?? (clone $banks)->where('bank_name', 'راغبة خاتون')->orderBy('id')->first();
+        $kudiaNames = ['Kudia', 'كوديا'];
+        $kudiaBank = (clone $banks)->whereIn('name', $kudiaNames)->orderBy('id')->first()
+            ?? (clone $banks)->whereIn('bank_name', $kudiaNames)->orderBy('id')->first();
 
-        /*
-        |--------------------------------------------------------------------------
-        | الاشتراك
-        |--------------------------------------------------------------------------
-        */
-
-        $subscriptionDaysLeft = null;
-
-        if ($company && $company->subscription_end) {
-
-            $subscriptionDaysLeft = now()
-                ->startOfDay()
-                ->diffInDays(
-                    Carbon::parse($company->subscription_end)
-                        ->startOfDay(),
-                    false
-                );
+        $account = fn ($query) => $query->where('company_id', $user->company_id)
+            ->where('cashbox_id', $bank?->id);
+        $receipts = $account(Receipt::active());
+        $payments = $account(Payment::active());
+        $direct = $account(CashboxLog::query())->whereIn('type', ['إيداع مباشر', 'سحب مباشر']);
+        if (! $bank) {
+            foreach ([$receipts, $payments, $direct] as $query) {
+                $query->whereRaw('1 = 0');
+            }
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | الصندوق
-        |--------------------------------------------------------------------------
-        */
-
-        $request->validate(['cashbox_id' => ['nullable', 'integer']]);
-        $selectedId = $request->filled('cashbox_id') ? $request->integer('cashbox_id') : null;
-        $cashboxes = Cashbox::operational()->where('company_id', $companyId)->orderBy('name')->get();
-        $selectedCashbox = $cashboxes->firstWhere('id', $selectedId);
-        abort_if($selectedId !== null && $selectedCashbox === null, 404);
-
-        $balance = $selectedCashbox ? (float) $selectedCashbox->balance : $cashboxes->sum('balance');
-        $receiptsQuery = Receipt::active()->where('company_id', $companyId)
-            ->when($selectedCashbox, fn ($query) => $query->where('cashbox_id', $selectedId));
-        $paymentsQuery = Payment::active()->where('company_id', $companyId)
-            ->when($selectedCashbox, fn ($query) => $query->where('cashbox_id', $selectedId));
-
-        /*
-        |--------------------------------------------------------------------------
-        | الزبائن والموردين
-        |--------------------------------------------------------------------------
-        */
-
-        $customers = Customer::where('company_id', $companyId)
-            ->count();
-
-        $suppliers = Supplier::where('company_id', $companyId)
-            ->count();
-
-        /*
-        |--------------------------------------------------------------------------
-        | سندات القبض
-        |--------------------------------------------------------------------------
-        */
-
-        $totalReceipts = $receiptsQuery->sum('amount');
-
-        $receiptsCount = $receiptsQuery->count();
-
-        $latestReceipts = (clone $receiptsQuery)->with(['customer', 'supplier'])
-            ->latest()
-            ->take(5)
-            ->get();
-
-        /*
-        |--------------------------------------------------------------------------
-        | سندات الصرف
-        |--------------------------------------------------------------------------
-        */
-
-        $totalPayments = $paymentsQuery->sum('amount');
-
-        $paymentsCount = $paymentsQuery->count();
-
-        $latestPayments = (clone $paymentsQuery)->with(['customer', 'supplier'])
-            ->latest()
-            ->take(5)
-            ->get();
-
-        /*
-        |--------------------------------------------------------------------------
-        | حركة اليوم
-        |--------------------------------------------------------------------------
-        */
-
-        $todayReceipts = (clone $receiptsQuery)
-            ->whereDate('receipt_date', today())
-            ->sum('amount');
-
-        $todayPayments = (clone $paymentsQuery)
-            ->whereDate('payment_date', today())
-            ->sum('amount');
-
-        $directMovements = CashboxLog::where('company_id', $companyId)
-            ->when($selectedCashbox, fn ($query) => $query->where('cashbox_id', $selectedId))
-            ->whereIn('type', ['إيداع مباشر', 'سحب مباشر'])
-            ->get(['type', 'amount', 'transaction_date', 'created_at']);
+        $directMovements = $direct->get(['type', 'amount', 'transaction_date', 'created_at']);
         $deposits = $directMovements->where('type', 'إيداع مباشر');
         $withdrawals = $directMovements->where('type', 'سحب مباشر');
-        $totalReceipts += $deposits->sum('amount');
-        $totalPayments += $withdrawals->sum('amount');
-        $directDepositsCount = $deposits->count();
-        $directWithdrawalsCount = $withdrawals->count();
-        $onDate = fn ($log) => ($log->transaction_date ?? $log->created_at)->toDateString() === today()->toDateString();
-        $todayReceipts += $deposits->filter($onDate)->sum('amount');
-        $todayPayments += $withdrawals->filter($onDate)->sum('amount');
-        $todayNet = $todayReceipts - $todayPayments;
+        $movementDate = fn ($movement) => $movement->transaction_date ?? $movement->created_at;
+        $today = today();
+        $onToday = fn ($movement) => $movementDate($movement)->isSameDay($today);
 
-        /*
-        |--------------------------------------------------------------------------
-        | حركة الشهر الحالي
-        |--------------------------------------------------------------------------
-        */
+        $totalReceipts = $receipts->sum('amount') + $deposits->sum('amount');
+        $totalPayments = $payments->sum('amount') + $withdrawals->sum('amount');
+        $todayReceipts = (clone $receipts)->whereDate('receipt_date', $today)->sum('amount')
+            + $deposits->filter($onToday)->sum('amount');
+        $todayPayments = (clone $payments)->whereDate('payment_date', $today)->sum('amount')
+            + $withdrawals->filter($onToday)->sum('amount');
 
-        $monthReceipts = (clone $receiptsQuery)
-            ->whereYear('receipt_date', now()->year)
-            ->whereMonth('receipt_date', now()->month)
-            ->sum('amount');
+        $months = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
+            'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+        $cashFlow = collect(range(5, 0))->map(function ($offset) use ($today, $months, $receipts, $payments, $deposits, $withdrawals, $movementDate) {
+            $start = $today->copy()->startOfMonth()->subMonths($offset);
+            $end = $start->copy()->endOfMonth()->toDateString();
+            $dates = [$start->toDateString(), $end];
+            $inMonth = fn ($movement) => $movementDate($movement)->isSameMonth($start);
 
-        $monthPayments = (clone $paymentsQuery)
-            ->whereYear('payment_date', now()->year)
-            ->whereMonth('payment_date', now()->month)
-            ->sum('amount');
+            return [
+                'label' => $months[$start->month - 1],
+                'incoming' => (clone $receipts)->whereBetween('receipt_date', $dates)->sum('amount')
+                    + $deposits->filter($inMonth)->sum('amount'),
+                'outgoing' => (clone $payments)->whereBetween('payment_date', $dates)->sum('amount')
+                    + $withdrawals->filter($inMonth)->sum('amount'),
+            ];
+        });
 
-        $inMonth = fn ($log) => ($log->transaction_date ?? $log->created_at)->format('Y-m') === now()->format('Y-m');
-        $monthReceipts += $deposits->filter($inMonth)->sum('amount');
-        $monthPayments += $withdrawals->filter($inMonth)->sum('amount');
-        $monthNet = $monthReceipts - $monthPayments;
-
-        /*
-        |--------------------------------------------------------------------------
-        | صافي الحركة
-        |--------------------------------------------------------------------------
-        */
-
-        $netMovement = $totalReceipts - $totalPayments;
-
-        /*
-        |--------------------------------------------------------------------------
-        | عدد مستخدمي الشركة
-        |--------------------------------------------------------------------------
-        */
-
-        $companyUsersCount = User::where('company_id', $companyId)
-            ->count();
-
-        /*
-        |--------------------------------------------------------------------------
-        | إرسال البيانات
-        |--------------------------------------------------------------------------
-        */
+        $latest = fn ($query) => (clone $query)->latest()->orderByDesc('id')->limit(10);
+        $latestVouchers = $latest($receipts)->with(['customer', 'supplier'])->get()->toBase()
+            ->map(fn ($receipt) => [
+                'type' => 'receipt', 'number' => $receipt->receipt_no, 'party' => $receipt->party?->name,
+                'amount' => $receipt->amount, 'date' => $receipt->receipt_date, 'created' => $receipt->created_at,
+            ])
+            ->concat($latest($payments)->with(['customer', 'supplier'])->get()->map(fn ($payment) => [
+                'type' => 'payment', 'number' => $payment->payment_no, 'party' => $payment->party?->name,
+                'amount' => $payment->amount, 'date' => $payment->payment_date, 'created' => $payment->created_at,
+            ]))
+            ->concat($latest($direct)->get()->map(fn ($movement) => [
+                'type' => $movement->type === 'إيداع مباشر' ? 'deposit' : 'withdrawal',
+                'number' => $movement->reference_no, 'party' => $movement->person_name,
+                'amount' => $movement->amount, 'date' => $movementDate($movement), 'created' => $movement->created_at,
+            ]))
+            ->sortByDesc('created')->take(10)->values();
 
         return view('dashboard', [
-            'cashboxes' => $cashboxes,
-            'selectedCashbox' => $selectedCashbox,
-            'directDepositsCount' => $directDepositsCount,
-            'directWithdrawalsCount' => $directWithdrawalsCount,
-
-            'company' => $company,
-
-            'subscriptionDaysLeft' => $subscriptionDaysLeft,
-
-            'customers' => $customers,
-
-            'suppliers' => $suppliers,
-
-            'balance' => $balance,
-
-            'lowBalanceThreshold' => $lowBalanceThreshold,
-
+            'bank' => $bank,
+            'kudiaBank' => $kudiaBank,
+            'balance' => $bank ? (float) $bank->balance : null,
             'totalReceipts' => $totalReceipts,
-
             'totalPayments' => $totalPayments,
-
-            'receiptsCount' => $receiptsCount,
-
-            'paymentsCount' => $paymentsCount,
-
-            'latestReceipts' => $latestReceipts,
-
-            'latestPayments' => $latestPayments,
-
+            'netMovement' => $totalReceipts - $totalPayments,
             'todayReceipts' => $todayReceipts,
-
             'todayPayments' => $todayPayments,
-
-            'todayNet' => $todayNet,
-
-            'monthReceipts' => $monthReceipts,
-
-            'monthPayments' => $monthPayments,
-
-            'monthNet' => $monthNet,
-
-            'netMovement' => $netMovement,
-
-            'companyUsersCount' => $companyUsersCount,
+            'receiptsCount' => $receipts->count(),
+            'paymentsCount' => $payments->count(),
+            'directDepositsCount' => $deposits->count(),
+            'directWithdrawalsCount' => $withdrawals->count(),
+            'cashFlow' => $cashFlow,
+            'latestVouchers' => $latestVouchers,
         ]);
     }
 
