@@ -21,9 +21,14 @@ class CompanyFeatureModulesTest extends TestCase
     public function test_disabled_module_is_blocked_and_enabled_module_is_available(): void
     {
         [$company, $user] = $this->companyUser();
+        $inventoryLink = 'href="'.url('/modules/inventory').'"';
+        $settingsLink = 'href="'.url('/settings').'"';
+        $this->actingAs($user)->get('/dashboard')->assertOk()
+            ->assertDontSee($inventoryLink, false)->assertSee($settingsLink, false);
         $this->actingAs($user)->get('/modules/inventory')->assertForbidden();
 
         CompanyFeature::create(['company_id' => $company->id, 'feature_key' => 'inventory', 'enabled' => true]);
+        $this->actingAs($user->fresh())->get('/dashboard')->assertOk()->assertSee($inventoryLink, false);
         $this->actingAs($user)->get('/modules/inventory')->assertOk();
         $this->actingAs($user)->post('/modules/inventory', [
             'reference' => 'ITEM-1', 'name' => 'مادة اختبار', 'record_date' => now()->toDateString(),
@@ -33,6 +38,10 @@ class CompanyFeatureModulesTest extends TestCase
         $this->assertDatabaseHas('feature_module_records', [
             'company_id' => $company->id, 'module' => 'inventory', 'reference' => 'ITEM-1',
         ]);
+
+        $viewer = User::factory()->create(['company_id' => $company->id, 'role' => 'viewer']);
+        $this->actingAs($viewer)->get('/dashboard')->assertOk()
+            ->assertDontSee($inventoryLink, false)->assertDontSee($settingsLink, false);
     }
 
     public function test_company_cannot_edit_another_company_module_record(): void

@@ -16,6 +16,12 @@
     $user = auth()->user();
     $canManage = in_array($user->role, ['admin', 'accountant'], true);
     $canAccessParties = in_array($user->role, ['admin', 'data_entry'], true);
+    $company = $user->company;
+    $modules = $canManage ? array_filter(
+        ['inventory', 'sales', 'purchases', 'payroll', 'projects', 'installments'],
+        fn ($module) => $company?->hasFeature($module)
+    ) : [];
+    $hasAttachments = $canManage && $company?->hasFeature('voucher_attachments');
     $english = app()->isLocale('en');
     $label = fn ($arabic, $englishText) => $english ? $englishText : $arabic;
     $logo = asset('images/kudia.png');
@@ -48,12 +54,14 @@
         @if($canManage)
             <section>
                 <h2>{{ $label('المالية', 'Finance') }}</h2>
+                <a href="{{ url('/cashbox') }}">{{ __('messages.cashbox') }}</a>
                 <a href="{{ url('/receipts') }}">{{ $label('سندات القبض', 'Receipts') }}</a>
                 <a href="{{ url('/payments') }}">{{ $label('سندات الصرف', 'Payments') }}</a>
                 <a href="{{ url('/reports') }}">{{ $label('التقارير', 'Reports') }}</a>
             </section>
             <section>
                 <h2>{{ $label('البنوك', 'Banks') }}</h2>
+                <a href="{{ route('banks.index') }}">{{ $label('إدارة البنوك', 'Manage banks') }}</a>
                 @if($statement)
                     <a href="{{ $statement }}">{{ $bankName }}</a>
                 @else
@@ -68,8 +76,13 @@
         @endif
         <section>
             <h2>{{ $label('الشركات', 'Companies') }}</h2>
-            @if($user->company?->hasFeature('kudia_factory') && ($canManage || $user->role === 'data_entry'))
+            @if($company?->hasFeature('kudia_factory') && ($canManage || $user->role === 'data_entry'))
                 <a href="{{ route('kudia.index') }}">{{ $label('مصنع كوديا', 'Kudia Factory') }}</a>
+                <a href="{{ route('kudia.customers.index') }}">{{ $label('زبائن كوديا', 'Kudia customers') }}</a>
+                @if($canManage)
+                    <a href="{{ route('kudia.receipts.index') }}">{{ $label('سندات قبض كوديا', 'Kudia receipts') }}</a>
+                    <a href="{{ route('kudia.payments.index') }}">{{ $label('سندات صرف كوديا', 'Kudia payments') }}</a>
+                @endif
             @else
                 <span>{{ $label('مصنع كوديا', 'Kudia Factory') }}</span>
             @endif
@@ -79,6 +92,32 @@
                 <h2>{{ $label('العملاء', 'Clients') }}</h2>
                 <a href="{{ url('/customers') }}">{{ $label('الزبائن', 'Customers') }}</a>
                 <a href="{{ url('/suppliers') }}">{{ $label('الموردين', 'Suppliers') }}</a>
+            </section>
+        @endif
+        @can('sippar.daily_accounts.view')
+            <section>
+                <h2>{{ $label('أضواء سيبار', 'Sippar') }}</h2>
+                <a href="{{ route('sippar.daily-accounts.index') }}">{{ $label('الحسابات اليومية', 'Daily accounts') }}</a>
+            </section>
+        @endcan
+        @if($modules || $hasAttachments)
+            <section>
+                <h2>{{ $label('وحدات البرنامج', 'Business modules') }}</h2>
+                @foreach($modules as $module)
+                    <a href="{{ url('/modules/'.$module) }}">{{ __(config('features.modules.'.$module.'.name')) }}</a>
+                @endforeach
+                @if($hasAttachments)
+                    <a href="{{ url('/voucher-attachments') }}">{{ __('messages.feature_voucher_attachments') }}</a>
+                @endif
+            </section>
+        @endif
+        @if($user->role === 'admin')
+            <section>
+                <h2>{{ __('messages.company_management') }}</h2>
+                <a href="{{ url('/users') }}">{{ __('messages.users') }}</a>
+                <a href="{{ url('/activity-logs') }}">{{ __('messages.activity_logs') }}</a>
+                <a href="{{ url('/settings') }}">{{ __('messages.settings') }}</a>
+                <a href="{{ route('external-invoices.index') }}">{{ __('messages.external_invoices') }}</a>
             </section>
         @endif
     </nav>
