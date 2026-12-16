@@ -1424,7 +1424,7 @@ html[dir="ltr"] .menu-section::after{
 
 </style>
 @if($companyShell)
-    <link rel="stylesheet" href="{{ asset('css/company-shell.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/company-shell.css') }}?v={{ filemtime(public_path('css/company-shell.css')) }}">
 @endif
 @stack('styles')
 </head>
@@ -1900,7 +1900,14 @@ function setSidebar(open) {
     sidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
-sidebarToggle.addEventListener('click', () => setSidebar(true));
+sidebarToggle.addEventListener('click', () => {
+    if (document.body.classList.contains('company-shell') && window.matchMedia('(min-width: 901px)').matches) {
+        const collapsed = document.body.classList.toggle('sidebar-collapsed');
+        sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        return;
+    }
+    setSidebar(true);
+});
 sidebarClose.addEventListener('click', () => setSidebar(false));
 sidebarOverlay.addEventListener('click', () => setSidebar(false));
 
