@@ -122,6 +122,28 @@
 .company-dashboard small { font-size: 11px; }
 .company-dashboard .balance-panel { --text: #1C1A18; --text-soft: #6B6255; }
 html[data-theme="dark"] .company-dashboard .balance-panel { --text: #F5F6FA; --text-soft: #D0C6B9; }
+html[data-theme="dark"] .company-dashboard .balance-panel {
+    --text-soft: #B8C4D8;
+    background: linear-gradient(120deg, #1A2940, #162237);
+    border-color: #34465F;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .14);
+}
+html[data-theme="dark"] .company-dashboard .balance-panel .metric {
+    background: #1E2F48;
+    border-color: #354963;
+}
+html[data-theme="dark"] .company-dashboard .balance-value { color: #E4C89F; }
+html[data-theme="dark"] .company-dashboard .balance-title span {
+    color: #E4C89F;
+    background: rgba(228, 200, 159, .08);
+    border-color: rgba(228, 200, 159, .3);
+}
+html[data-theme="dark"] .company-dashboard .balance-panel .watermark { opacity: .045; }
+html[data-theme="dark"] .company-dashboard .balance-panel .incoming { color: #79D3B0; }
+html[data-theme="dark"] .company-dashboard .balance-panel .outgoing { color: #F1949D; }
+html[data-theme="dark"] .company-dashboard .action.receipt { background: #236B58; color: #F0FFF8; }
+html[data-theme="dark"] .company-dashboard .action.payment { background: #934651; color: #FFF4F5; }
+html[data-theme="dark"] .company-dashboard .action:hover { filter: brightness(1.12); }
 .company-dashboard .balance-panel { color: var(--text); }
 .company-dashboard .table-scroll table { margin: 0; }
 .company-dashboard .whatsapp:disabled { background: var(--success); color: #fff; opacity: 1; }
