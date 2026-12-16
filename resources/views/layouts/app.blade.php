@@ -1429,7 +1429,7 @@ html[dir="ltr"] .menu-section::after{
 @stack('styles')
 </head>
 
-<body @class(['company-shell' => $companyShell])>
+<body @class(['company-shell' => $companyShell, 'sidebar-collapsed' => $companyShell])>
 
 <div class="app">
 
@@ -1894,6 +1894,35 @@ const themeTitle = document.getElementById('themeTitle');
 const sidebarToggle = document.getElementById('sidebarToggle');
 const sidebarClose = document.getElementById('sidebarClose');
 const sidebarOverlay = document.getElementById('sidebarOverlay');
+const appSidebar = document.getElementById('appSidebar');
+const desktopSidebar = window.matchMedia('(min-width: 901px)');
+
+function setDesktopSidebar(open) {
+    document.body.classList.toggle('sidebar-collapsed', !open);
+    sidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+if (document.body.classList.contains('company-shell')) {
+    document.addEventListener('pointermove', (event) => {
+        if (!desktopSidebar.matches || event.pointerType === 'touch') return;
+        const atEdge = document.documentElement.dir === 'ltr'
+            ? event.clientX <= 18
+            : event.clientX >= window.innerWidth - 18;
+        if (atEdge) setDesktopSidebar(true);
+    });
+    appSidebar.addEventListener('pointerenter', () => {
+        if (desktopSidebar.matches) setDesktopSidebar(true);
+    });
+    appSidebar.addEventListener('pointerleave', () => {
+        if (desktopSidebar.matches && !appSidebar.contains(document.activeElement)) setDesktopSidebar(false);
+    });
+    appSidebar.addEventListener('focusin', () => {
+        if (desktopSidebar.matches) setDesktopSidebar(true);
+    });
+    appSidebar.addEventListener('focusout', (event) => {
+        if (desktopSidebar.matches && !appSidebar.contains(event.relatedTarget) && !appSidebar.matches(':hover')) setDesktopSidebar(false);
+    });
+}
 
 function setSidebar(open) {
     document.body.classList.toggle('sidebar-open', open);
@@ -1902,8 +1931,7 @@ function setSidebar(open) {
 
 sidebarToggle.addEventListener('click', () => {
     if (document.body.classList.contains('company-shell') && window.matchMedia('(min-width: 901px)').matches) {
-        const collapsed = document.body.classList.toggle('sidebar-collapsed');
-        sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        setDesktopSidebar(document.body.classList.contains('sidebar-collapsed'));
         return;
     }
     setSidebar(true);

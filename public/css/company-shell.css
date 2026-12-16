@@ -97,18 +97,18 @@ html[data-theme="dark"] .company-shell {
     .company-shell .sidebar { transition: transform .3s ease; }
     .company-shell .sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; cursor: pointer; }
     .company-shell .content { transition: margin .3s ease, width .3s ease; }
-    .company-shell.sidebar-collapsed .sidebar { transform: translateX(100%); }
-    html[dir="ltr"] .company-shell.sidebar-collapsed .sidebar { transform: translateX(-100%); }
+    .company-shell.sidebar-collapsed .sidebar { transform: translateX(calc(100% - 12px)); }
+    html[dir="ltr"] .company-shell.sidebar-collapsed .sidebar { transform: translateX(calc(-100% + 12px)); }
     .company-shell.sidebar-collapsed .content,
-    html[dir="ltr"] .company-shell.sidebar-collapsed .content { margin-inline-start: 0; width: 100%; }
+    html[dir="ltr"] .company-shell.sidebar-collapsed .content { margin-inline-start: 12px; width: calc(100% - 12px); }
     .company-shell .sidebar { width: 240px; }
     .company-shell .top-nav-center { order: -1; margin-inline-end: auto; }
     .company-shell .search-wrap { width: min(30vw, 360px); }
     .company-shell .content,
     html[dir="ltr"] .company-shell .content {
         margin: 0;
-        margin-inline-start: 240px;
-        width: calc(100% - 240px);
+        margin-inline-start: 12px;
+        width: calc(100% - 12px);
     }
 }
 
