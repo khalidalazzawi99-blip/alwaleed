@@ -136,7 +136,7 @@ class BankAccountsTest extends TestCase
         CashboxLog::create(['company_id' => $otherCompany->id, 'cashbox_id' => $foreignBank->id,
             'type' => 'إيداع مباشر', 'amount' => 900, 'balance_after' => 1900]);
 
-        foreach (['/dashboard', '/dashboard?cashbox_id='.$foreignBank->id] as $url) {
+        foreach (['/dashboard', '/dashboard?cashbox_id='.$kudia->id, '/dashboard?cashbox_id='.$foreignBank->id] as $url) {
             $this->get($url)->assertOk()
                 ->assertViewHas('bank', fn ($account) => $account->is($bank))
                 ->assertViewHas('balance', 1115.0)
@@ -150,15 +150,7 @@ class BankAccountsTest extends TestCase
                 ->assertViewHas('latestVouchers', fn ($vouchers) => $vouchers->count() === 5);
         }
 
-        $this->get('/dashboard?cashbox_id='.$kudia->id)->assertOk()
-            ->assertViewHas('bank', fn ($account) => $account->is($kudia))
-            ->assertViewHas('totalReceipts', 500)
-            ->assertViewHas('latestVouchers', fn ($vouchers) => $vouchers->count() === 1);
-
         $bank->delete();
-        $this->get('/dashboard')->assertOk()
-            ->assertViewHas('bank', fn ($account) => $account->is($kudia));
-        $kudia->delete();
         $this->get('/dashboard')->assertOk()->assertViewHas('balance', null)
             ->assertViewHas('latestVouchers', fn ($vouchers) => $vouchers->isEmpty());
     }

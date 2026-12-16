@@ -37,10 +37,6 @@ class DashboardController extends Controller
         $kudiaBank = (clone $banks)->whereIn('name', $kudiaNames)->orderBy('id')->first()
             ?? (clone $banks)->whereIn('bank_name', $kudiaNames)->orderBy('id')->first();
 
-        $bankAccounts = (clone $banks)->orderBy('name')->get();
-        $selectedBank = $bankAccounts->firstWhere('id', $request->integer('cashbox_id'));
-        $bank = $selectedBank ?? $bank ?? $bankAccounts->first();
-
         $account = fn ($query) => $query->where('company_id', $user->company_id)
             ->where('cashbox_id', $bank?->id);
         $receipts = $account(Receipt::active());
@@ -102,7 +98,6 @@ class DashboardController extends Controller
 
         return view('dashboard', [
             'bank' => $bank,
-            'bankAccounts' => $bankAccounts,
             'kudiaBank' => $kudiaBank,
             'balance' => $bank ? (float) $bank->balance : null,
             'totalReceipts' => $totalReceipts,

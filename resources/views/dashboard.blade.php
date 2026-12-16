@@ -13,7 +13,7 @@
     $label = fn ($arabic, $englishText) => $english ? $englishText : $arabic;
     $logo = asset('images/kudia.png');
     $statement = $canManage && $bank ? route('banks.statement', $bank) : null;
-    $bankName = $bank?->name ?? $label('الحسابات البنكية', 'Bank accounts');
+    $bankName = 'راغبة خاتون';
     $money = fn ($amount) => number_format($amount, 2);
     $operations = [
         'receipt' => [$label('سندات قبض', 'Receipts'), $label('قبض', 'Receipt'), $receiptsCount],
@@ -26,17 +26,6 @@
 @endphp
 
 <div class="company-dashboard">
-    @if($bankAccounts->isNotEmpty())
-        <form method="GET" action="{{ url('/dashboard') }}" class="card" style="padding:16px">
-            <label for="dashboard-account">{{ $label('الحساب البنكي', 'Bank account') }}</label>
-            <select id="dashboard-account" name="cashbox_id">
-                @foreach($bankAccounts as $account)
-                    <option value="{{ $account->id }}" @selected($bank?->id === $account->id)>{{ $account->name }}</option>
-                @endforeach
-            </select>
-            <button type="submit">{{ $label('عرض التفاصيل', 'Show details') }}</button>
-        </form>
-    @endif
         <section class="balance-panel" aria-labelledby="balance-title">
             <img class="watermark" src="{{ $logo }}" alt="" width="360">
             <div class="balance-summary">
@@ -48,7 +37,7 @@
                 @if($bank)
                     <div class="balance-value"><bdi dir="ltr">{{ $money($balance) }} <small>USD</small></bdi></div>
                 @else
-                    <p>{{ $label('لا توجد حسابات بنكية متاحة لهذه الشركة.', 'No bank accounts are available for your company.') }}</p>
+                    <p>{{ $label('حساب راغبة خاتون غير متاح لهذه الشركة.', 'This bank account is unavailable for your company.') }}</p>
                 @endif
                 @if($canManage && $bank?->is_active)
                     <div class="actions">
@@ -101,7 +90,7 @@
                     </div>
                 </section>
                 <section class="card operations-card">
-                    <h2>{{ $label('عمليات الحساب', 'Account transactions') }} — {{ $bankName }}</h2>
+                    <h2>{{ $label('عمليات راغبة خاتون', 'Raghiba Khatoun transactions') }}</h2>
                     <strong class="operation-total"><bdi dir="ltr">{{ number_format($operationTotal) }}</bdi></strong>
                     @foreach($operations as $type => [$name, , $count])
                         <div class="operation">
