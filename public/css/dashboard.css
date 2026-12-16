@@ -1,4 +1,39 @@
 .company-dashboard { display: grid; gap: 18px; }
+.company-dashboard .dashboard-account-filter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 20px;
+    min-width: 0;
+}
+.company-dashboard .dashboard-account-filter label { grid-column: 1 / -1; margin: 0; font-weight: 600; line-height: 1.5; }
+.company-dashboard .dashboard-account-filter select {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    margin: 0;
+    padding-block: 8px;
+    padding-inline: 14px 36px;
+    font: inherit;
+}
+.company-dashboard .dashboard-account-filter button {
+    box-sizing: border-box;
+    position: static;
+    width: auto;
+    min-height: 48px;
+    margin: 0;
+    padding: 10px 24px;
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+}
+@media (max-width: 520px) {
+    .company-dashboard .dashboard-account-filter { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 12px; }
+    .company-dashboard .dashboard-account-filter button { width: 100%; white-space: normal; }
+}
 .company-dashboard .card { margin: 0; box-shadow: none; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; }
 .company-dashboard .balance-panel {
     position: relative;

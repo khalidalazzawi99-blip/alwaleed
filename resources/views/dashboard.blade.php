@@ -2,7 +2,7 @@
 @section('title', __('messages.dashboard').' | Al Waleed')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}?v={{ filemtime(public_path('css/dashboard.css')) }}">
 @endpush
 
 @section('content')
@@ -27,7 +27,7 @@
 
 <div class="company-dashboard">
     @if($bankAccounts->isNotEmpty())
-        <form method="GET" action="{{ url('/dashboard') }}" class="card" style="padding:16px">
+        <form method="GET" action="{{ url('/dashboard') }}" class="card dashboard-account-filter">
             <label for="dashboard-account">{{ $label('الحساب البنكي', 'Bank account') }}</label>
             <select id="dashboard-account" name="cashbox_id">
                 @foreach($bankAccounts as $account)
